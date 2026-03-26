@@ -1,6 +1,6 @@
 <template>
   <q-layout view="lHh Lpr lFf">
-    <q-drawer
+    <!-- <q-drawer
       show-if-above
       bordered
     >
@@ -17,7 +17,7 @@
           v-bind="link"
         />
       </q-list>
-    </q-drawer>
+    </q-drawer> -->
 
     <q-page-container>
       <router-view />
@@ -26,40 +26,40 @@
 </template>
 
 <script setup>
-import EssentialLink from 'components/EssentialLink.vue'
+import EssentialLink from "components/EssentialLink.vue";
 
 const linksList = [
   {
-    title: 'Home',
-    caption: 'Home',
-    icon: 'home',
-    to: '/'
+    title: "Home",
+    caption: "Home",
+    icon: "home",
+    to: "/",
   },
   {
-    title: 'Colors',
-    caption: 'Color palette and utilities',
-    icon: 'palette',
-    to: '/colors'
+    title: "Colors",
+    caption: "Color palette and utilities",
+    icon: "palette",
+    to: "/colors",
   },
   {
-    title: 'Typography',
-    caption: 'Typography',
-    icon: 'text_fields',
-    to: '/typography'
+    title: "Typography",
+    caption: "Typography",
+    icon: "text_fields",
+    to: "/typography",
   },
   {
-    title: 'Docs',
-    caption: 'quasar.dev',
-    icon: 'school',
-    target: '_blank',
-    href: 'https://quasar.dev'
+    title: "Docs",
+    caption: "quasar.dev",
+    icon: "school",
+    target: "_blank",
+    href: "https://quasar.dev",
   },
   {
-    title: 'Github',
-    caption: 'github.com/quasarframework',
-    icon: 'code',
-    target: '_blank',
-    href: 'https://github.com/quasarframework'
+    title: "Github",
+    caption: "github.com/quasarframework",
+    icon: "code",
+    target: "_blank",
+    href: "https://github.com/quasarframework",
   },
-]
+];
 </script>
