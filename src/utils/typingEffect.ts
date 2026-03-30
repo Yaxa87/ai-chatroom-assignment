@@ -7,7 +7,7 @@
 export const simulateTyping = async (
   text: string,
   callback: (currentText: string) => void,
-  speed: number = 20
+  speed: number = 10
 ): Promise<void> => {
   let displayedText = "";
   for (let i = 0; i < text.length; i++) {

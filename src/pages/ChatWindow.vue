@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-// Import mock data
+import { ref, onMounted, watch, nextTick } from "vue";
+import { marked } from "marked";
 import { MESSAGE_MOCK_MAP } from "../mock/messages.js";
 import { simulateTyping } from "../utils/typingEffect.js";
 
@@ -16,6 +16,29 @@ interface MockResponse {
 const userInput = ref("");
 const messages = ref([]);
 const isTyping = ref(false);
+const scrollContainer = ref<HTMLElement | null>(null); // Ref for the DOM element
+
+// Configuring marked for strict security (preventing script injection)
+// NOTE: in production we would need to include a robust sanitizer for marked input
+marked.setOptions({
+  gfm: true, // GitHub Flavored Markdown (good for tables/lists)
+  breaks: true, // Convert \n to <br>
+});
+
+// This function takes raw markdown and returns processed HTML
+const formatMarkdown = (text: string): string => {
+  if (!text) return "";
+
+  try {
+    // Generate the raw HTML from the Markdown string
+    const rawHtml = marked(text) as string;
+
+    return rawHtml;
+  } catch (error) {
+    console.error("Markdown rendering error:", error);
+    return text; // Fallback to plain text on error
+  }
+};
 
 // initialize state
 onMounted(async () => {
@@ -55,19 +78,42 @@ const handleSendMessage = async () => {
       messages.value.push({ role: "assistant", content: "Thinking..." }) - 1;
 
     // delay before starting the typing animation
-    await new Promise((resolve) => setTimeout(resolve, 3500));
+    await new Promise((resolve) => setTimeout(resolve, 1500));
 
     messages.value[aiIndex].content = "";
 
     // Use typingEffect utility
     // We pass a function that updates aiMsg.content every time a new letter is "typed"
     await simulateTyping(responseData.message.content, (updatedText) => {
-      messages.value[aiIndex].content = updatedText;
+      // Use requestAnimationFrame to sync with the browser's refresh rate
+      window.requestAnimationFrame(() => {
+        messages.value[aiIndex].content = updatedText;
+      });
     });
 
     isTyping.value = false;
   }
 };
+
+// auto-scroll function
+// NOTE: in production this would have to be throttled for performance if there is a lot of messages
+const scrollToBottom = async () => {
+  await nextTick(); // Wait for DOM to finish rendering the new text
+  if (scrollContainer.value) {
+    const el = scrollContainer.value; // Directly use the HTMLElement reference
+    el.scrollTop = el.scrollHeight;
+  }
+};
+
+// Watch for any changes in the messages array
+// 'deep: true' is essential because we are changing properties inside the objects
+watch(
+  messages,
+  () => {
+    scrollToBottom();
+  },
+  { deep: true }
+);
 </script>
 
 <template>
@@ -98,7 +144,7 @@ const handleSendMessage = async () => {
         </div>
       </q-card-section>
 
-      <q-card-section class="col scroll q-pa-lg bg-white">
+      <q-card-section ref="scrollContainer" class="col scroll q-pa-lg bg-white">
         <div
           v-for="(msg, index) in messages"
           :key="index"
@@ -118,18 +164,23 @@ const handleSendMessage = async () => {
 
           <div
             :class="[
-              'q-pa-md rounded-borders shadow-1',
-              msg.role === 'user'
-                ? 'bg-teal-100 text-gray-900'
-                : 'bg-gray-50 text-gray-900',
+              'chat-bubble q-pa-md rounded-borders shadow-1',
+              msg.role === 'user' ? 'user-bubble' : 'ai-bubble',
             ]"
-            style="max-width: 85%; white-space: pre-wrap"
           >
             <span v-if="msg.content === 'Thinking...'">
               Thinking<span class="dot-loader"
                 ><span>.</span><span>.</span><span>.</span></span
               >
             </span>
+
+            <span
+              v-else-if="msg.role === 'assistant'"
+              v-html="formatMarkdown(msg.content)"
+              class="markdown-content"
+            >
+            </span>
+
             <span v-else>
               {{ msg.content }}
             </span>
