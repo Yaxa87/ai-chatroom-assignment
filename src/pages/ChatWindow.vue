@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, onMounted } from "vue";
 // Import mock data
 import { MESSAGE_MOCK_MAP } from "../mock/messages.js";
+import { simulateTyping } from "../utils/typingEffect.js";
 
 // Define a simple type for the message structure to help with IDE autocompletion
 interface MockResponse {
@@ -12,22 +13,59 @@ interface MockResponse {
   };
 }
 
-const chatHistory = ref<{ role: string; content: string }[]>([]);
 const userInput = ref("");
+const messages = ref([]);
+const isTyping = ref(false);
 
-const handleSend = async () => {
-  // In production this should be sanitized and validated before use
+// initialize state
+onMounted(async () => {
+  const welcomeText = "Welcome to Nitra AI!";
+
+  isTyping.value = true;
+
+  // 1. Create the placeholder for the AI welcome
+  const aiIndex = messages.value.push({ role: "assistant", content: "" }) - 1;
+
+  // 2. Use the utility to "type" the welcome
+  await simulateTyping(welcomeText, (updatedText) => {
+    messages.value[aiIndex].content = updatedText;
+  });
+
+  isTyping.value = false;
+});
+
+// AI typing simulation code
+const handleSendMessage = async () => {
   const query = userInput.value.trim();
+  if (!query || isTyping.value) return;
 
-  // Cast the imported data to our type for safer access
+  // Add User Message
+  messages.value.push({ role: "user", content: query });
+  userInput.value = "";
+
+  // Search Mock Data
   const responseData = (MESSAGE_MOCK_MAP as Record<string, MockResponse>)[
     query
   ];
 
   if (responseData) {
-    // Proceed with adding the user message and triggering the typing effect
-    chatHistory.value.push({ role: "user", content: query });
-    // ... logic for typing effect
+    isTyping.value = true;
+
+    const aiIndex =
+      messages.value.push({ role: "assistant", content: "Thinking..." }) - 1;
+
+    // delay before starting the typing animation
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+
+    messages.value[aiIndex].content = "";
+
+    // Use typingEffect utility
+    // We pass a function that updates aiMsg.content every time a new letter is "typed"
+    await simulateTyping(responseData.message.content, (updatedText) => {
+      messages.value[aiIndex].content = updatedText;
+    });
+
+    isTyping.value = false;
   }
 };
 </script>
@@ -61,25 +99,48 @@ const handleSend = async () => {
       </q-card-section>
 
       <q-card-section class="col scroll q-pa-lg bg-white">
-        <div class="row justify-end q-mb-xl">
-          <div
-            class="bg-teal-100 text-gray-900 q-pa-md rounded-borders shadow-1"
-            style="max-width: 70%"
+        <div
+          v-for="(msg, index) in messages"
+          :key="index"
+          :class="
+            msg.role === 'user'
+              ? 'row justify-end q-mb-md'
+              : 'row no-wrap q-mb-md'
+          "
+        >
+          <q-avatar
+            v-if="msg.role === 'assistant'"
+            size="28px"
+            class="q-mr-sm bg-teal-700"
           >
-            Can you help me compare gloves products from different vendors?
+            <img src="../assets/logo-nitro.png" />
+          </q-avatar>
+
+          <div
+            :class="[
+              'q-pa-md rounded-borders shadow-1',
+              msg.role === 'user'
+                ? 'bg-teal-100 text-gray-900'
+                : 'bg-gray-50 text-gray-900',
+            ]"
+            style="max-width: 85%; white-space: pre-wrap"
+          >
+            <span v-if="msg.content === 'Thinking...'">
+              Thinking<span class="dot-loader"
+                ><span>.</span><span>.</span><span>.</span></span
+              >
+            </span>
+            <span v-else>
+              {{ msg.content }}
+            </span>
           </div>
         </div>
 
-        <div class="row no-wrap q-mb-md">
-          <q-avatar size="28px" class="q-mr-sm bg-teal-700">
-            <q-img src="../assets/logo-nitro.png" />
-          </q-avatar>
-          <div
-            class="bg-gray-50 text-gray-900 q-pa-lg rounded-borders shadow-1 full-width"
-            style="line-height: 1.6"
-          >
-            Certainly! Here are some glove products...
-          </div>
+        <div
+          v-if="isTyping && !messages[messages.length - 1]?.content"
+          class="text-caption text-italic q-ml-xl text-grey-6"
+        >
+          Nitra AI is typing...
         </div>
       </q-card-section>
 
@@ -89,16 +150,21 @@ const handleSend = async () => {
           v-model="userInput"
           placeholder="Say something..."
           class="q-px-sm"
+          :disable="isTyping"
+          @keyup.enter="handleSendMessage"
         >
           <template v-slot:prepend>
-            <q-icon
-              name="fas fa-wand-magic-sparkles"
-              size="xs"
-              color="grey-6"
-            />
+            <q-icon name="fas fa-paperclip" size="xs" color="grey-6" />
           </template>
           <template v-slot:append>
-            <q-btn round color="teal-700" icon="chevron_right" unelevated />
+            <q-btn
+              round
+              color="teal-700"
+              icon="chevron_right"
+              unelevated
+              :disable="!userInput.trim() || isTyping"
+              @click="handleSendMessage"
+            />
           </template>
         </q-input>
       </q-card-section>
@@ -107,7 +173,7 @@ const handleSend = async () => {
     <q-page-sticky position="bottom-right" :offset="[18, 18]">
       <q-btn
         label="Ask Nitra AI"
-        icon="fas fa-magic"
+        icon="fas fa-wand-magic-sparkles"
         color="orange-500"
         rounded
         class="q-px-md"
@@ -131,5 +197,33 @@ const handleSend = async () => {
 }
 .bg-gray-50 {
   background-color: #f9fafb !important;
+}
+
+// dot pulsing animation for "Thinking..." message
+.dot-loader {
+  display: inline-block;
+  margin-left: 2px;
+
+  span {
+    display: inline-block;
+    animation: fadePulse 1.5s infinite both;
+
+    &:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+    &:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+  }
+}
+
+@keyframes fadePulse {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 </style>
