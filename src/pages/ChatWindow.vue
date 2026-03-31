@@ -26,14 +26,20 @@ const formatMarkdownContent = (text: string): string => {
 // Initialize state and type welcome message
 onMounted(async () => {
   const welcomeText = "Welcome to Nitra AI!";
-
   isTyping.value = true;
 
-  const aiIndex = messages.value.push({ role: "assistant", content: "" }) - 1;
+  const aiMessage = { role: "assistant", content: "" };
+  messages.value.push(aiMessage);
 
-  await simulateTyping(welcomeText, (updatedText) => {
-    messages.value[aiIndex].content = updatedText;
+  const aiIndex = messages.value.length - 1;
+  const contentRef = ref("");
+  const stopWatching = watch(contentRef, (newVal) => {
+    messages.value[aiIndex].content = newVal;
   });
+
+  await simulateTyping(welcomeText, contentRef);
+
+  stopWatching();
 
   isTyping.value = false;
 });
@@ -63,13 +69,20 @@ const handleSendMessage = async () => {
 
     messages.value[aiIndex].content = "";
 
-    // Use typingEffect utility
-    await simulateTyping(responseData.message.content, (updatedText) => {
-      // Use requestAnimationFrame to sync with the browser's refresh rate
-      window.requestAnimationFrame(() => {
-        messages.value[aiIndex].content = updatedText;
-      });
+    // Use typingEffect utility with ref
+    // Create a temporary ref to pass to simulateTyping utility
+    const contentRef = ref("");
+
+    // Watch that temporary ref and sync it back to the messages array
+    const stopWatching = watch(contentRef, (newVal) => {
+      messages.value[aiIndex].content = newVal;
     });
+
+    // Run the typing effect
+    await simulateTyping(responseData.message.content, contentRef);
+
+    // Clean up the watcher
+    stopWatching();
 
     isTyping.value = false;
   }
@@ -225,7 +238,7 @@ watch(
 <style lang="scss" scoped>
 .chat-window {
   width: 780px;
-  height: 591px;
+  height: 700px;
   max-height: 80vh;
   border-radius: 8px;
   overflow: hidden;

@@ -1,18 +1,19 @@
+import { Ref } from "vue";
+
 /**
  * Simulates an AI typing effect by appending characters one by one.
  * @param text: the full string to be typed.
- * @param callback: function that updates the reactive message content in the Vue component.
+ * @param ref: a Vue ref that holds the reactive message content.
  * @param speed: delay in milliseconds between characters.
  */
 export const simulateTyping = async (
   text: string,
-  callback: (currentText: string) => void,
+  ref: Ref<string>,
   speed: number = 10
 ): Promise<void> => {
-  let displayedText = "";
+  ref.value = ""; // Initialize the ref value
   for (let i = 0; i < text.length; i++) {
-    displayedText += text.charAt(i);
-    callback(displayedText); // Send the updated string back to the component
+    ref.value += text.charAt(i); // Update the ref value directly
     await new Promise((resolve) => setTimeout(resolve, speed));
   }
 };
